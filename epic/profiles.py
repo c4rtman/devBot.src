@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
-from enum import StrEnum
+from enum import Enum
 from typing import Any
 
 from ..errors import ProfileUnavailableError
 
 
-class FortniteProfile(StrEnum):
+class FortniteProfile(str, Enum):
     ATHENA = "athena"
     COMMON_CORE = "common_core"
     CAMPAIGN = "campaign"
@@ -27,7 +27,7 @@ class FortniteProfile(StrEnum):
     RECYCLE_BIN = "recycle_bin"
 
 
-class McpOperation(StrEnum):
+class McpOperation(str, Enum):
     QUERY_PUBLIC_PROFILE = "QueryPublicProfile"
     QUERY_PROFILE = "QueryProfile"
     CLAIM_LOGIN_REWARD = "ClaimLoginReward"
