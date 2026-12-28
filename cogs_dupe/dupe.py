@@ -1,11 +1,11 @@
-"""Dupe v1 — the updated NexBot session panel (Timer · Start · Stop).
+"""Dupe v1 — the updated Dupe Instructions panel (Timer · Start · Stop).
 
 Flow:
   * Timer  — polls ``theater0`` ``profileLockExpiration`` and counts down the
              remaining profile write lock with a live progress bar.
   * Start  — confirms the account is in a friend's homebase, then calls
              ``ModifyQuickbar`` on ``theater0`` with three empty slots and an
-             empty trap slot. The player then drops and picks the item up.
+             empty trap slot after the host has picked up the duper's items.
   * Stop   — leaves the party (which resets the session) and locks the panel.
 
 No passwords are stored and no login is needed per session: devBot reuses the
@@ -48,7 +48,7 @@ FAILURE_REASONS: tuple[str, ...] = (
     "**You are the party leader** — the friend hosting the Storm Shield has to own the party and stay online.",
     "**Host not on your friends list** — you and the homebase owner must be Epic friends.",
     "**Profile still locked** — wait for the Timer countdown to hit zero before pressing Start.",
-    "**Not dropping & re-picking the item** — Start only unlocks the session; drop the item on the ground, then pick it back up.",
+    "**Incorrect drop/pickup order** — the duper drops items first, the host picks them up, then the host presses Start.",
     "**Full backpack or storage** — free up slots before picking items up, or the pickup fails silently.",
     "**Epic patched or throttled the endpoint** — Save the World dupes are server-side checks; if Epic changed them, nothing here can bypass that.",
     "**Login expired** — run `/login` again if devBot reports an expired Epic session.",
@@ -56,8 +56,9 @@ FAILURE_REASONS: tuple[str, ...] = (
 
 # Used by the panel footer and /help.
 DUPE_DISCLAIMER = (
-    "Updated, harmless version of the old panel. Turn on the Timer first, press Start only "
-    "inside a friend's Storm Shield, and leave the party with Stop when you're done."
+    "Updated Dupe Instructions: the host starts a friend's Storm Shield, invites the duper, "
+    "picks up the dropped items, then presses Start in the `/dupe` panel. The duper joins, "
+    "drops items, and waits to be kicked."
 )
 
 
@@ -237,11 +238,9 @@ class DupePanelView(discord.ui.View):
             )
             embed = self._account_embed(
                 "Dupe Armed",
-                f"{Emojis.CHECK} Quickbar cleared. You can now **drop an item** & **pick it up** to enable the dupe.\n\n"
-                "**Next steps**\n"
-                f"{Emojis.REPLY} Stay inside your friend's Storm Shield\n"
-                f"{Emojis.REPLY} Drop the stack or weapon on the ground\n"
-                f"{Emojis.REPLY} Pick it back up, then press **Stop** when you're finished",
+                f"{Emojis.CHECK} Quickbar cleared. The host has completed the **Start** step.\n\n"
+                "The duper should wait to be kicked from the Storm Shield. The host can then check "
+                "that the items were picked up. Use **Stop** to leave the party manually if needed.",
                 Color.GREEN,
             )
             await interaction.edit_original_response(embed=embed)
@@ -288,18 +287,33 @@ def build_panel_embed(bot: DevBot, display_name: str, avatar: str | None, versio
     embed = themed(
         bot,
         f"Dupe Lab {version} — {discord.utils.escape_markdown(display_name)}",
-        "A rebuilt, safer version of the classic **Timer · Start · Stop** panel. "
+        "Updated host/duper instructions for the **Timer · Start · Stop** panel. "
         "No per-session login is needed — devBot reuses the saved device auth for the account shown below.",
     )
     embed.set_author(name=display_name, icon_url=avatar)
     embed.set_thumbnail(url=avatar)
     embed.add_field(
-        name="How the session works",
+        name="If you are the host",
         value=(
-            f"{Emojis.REPLY} Join a **friend's Storm Shield** and stay inside it.\n"
-            f"{Emojis.REPLY} Press **Timer** and wait for the profile lock to expire.\n"
-            f"{Emojis.REPLY} Press **Start** to clear the quickbar, then drop and pick up your item.\n"
-            f"{Emojis.REPLY} Press **Stop** to leave the party and close the session."
+            f"{Emojis.REPLY} Start a **Storm Shield Defense (SSD)** and invite your friend.\n"
+            f"{Emojis.REPLY} Wait for your friend to drop their items, then pick them up.\n"
+            f"{Emojis.REPLY} Press **Start** in the `/dupe` panel."
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="If you are the duper",
+        value=(
+            f"{Emojis.REPLY} Join your friend's **SSD**.\n"
+            f"{Emojis.REPLY} Drop your items and wait until you get kicked."
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="Panel controls",
+        value=(
+            "**Timer** checks the profile lock. **Start** runs the host's final step. "
+            "**Stop** leaves the party manually."
         ),
         inline=False,
     )
@@ -324,7 +338,7 @@ class DupeCog(commands.Cog, name="cogs_dupe"):
     def __init__(self, bot: DevBot) -> None:
         self.bot = bot
 
-    @app_commands.command(name="dupe", description="Open the Dupe Lab panel (v1 Timer/Start/Stop or v2 legacy flow).")
+    @app_commands.command(name="dupe", description="Open v1 host/duper instructions or the v2 legacy flow.")
     @app_commands.describe(version="Which dupe flow to open. Defaults to the v1 Timer/Start/Stop panel.")
     @app_commands.choices(
         version=[
